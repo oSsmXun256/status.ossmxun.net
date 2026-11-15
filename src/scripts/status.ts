@@ -35,6 +35,8 @@ function render() {
   const fresh = latest?.freshness.state === 'fresh' && !failed;
   const reports = !failed ? latest?.managedIncidents?.items ?? [] : [];
   const openReports = reports.filter(item => item.status !== 'resolved');
+  const missingReason = fresh ? `${periodLabel}の記録が揃っていないため算出できません` : '最新の稼働情報を取得できていません';
+  let incomplete = false;
   for (const service of services) {
     const row = document.querySelector<HTMLElement>(`[data-service="${service.id}"]`)!;
     const result = latest?.services.find(item => item.id === service.id);
@@ -43,9 +45,14 @@ function render() {
     badge.dataset.state = state;
     badge.textContent = labels[state];
     const uptime = result?.[selected];
-    row.querySelector('[data-uptime]')!.textContent = fresh ? formatUptime(uptime) : '—';
+    if (!validUptime(uptime)) incomplete = true;
+    const uptimeCell = row.querySelector<HTMLElement>('[data-uptime]')!;
+    uptimeCell.textContent = fresh ? formatUptime(uptime) : '—';
+    uptimeCell.title = validUptime(uptime) ? '' : missingReason;
     renderHistory(row.querySelector<HTMLElement>('[data-service-history]')!, fresh ? result?.uptimeHistory ?? [] : []);
   }
+
+  get('uptime-note').textContent = fresh && incomplete ? `${periodLabel}の「—」は、監視開始前の期間を含むか、記録が欠けているため算出できません。` : '';
 
   for (const group of document.querySelectorAll<HTMLElement>('[data-group]')) {
     const members = services.filter(service => service.group === group.dataset.group);
@@ -53,7 +60,9 @@ function render() {
     const state = fresh ? groupState(results.map(result => result?.state ?? 'unknown')) : !failed && results.some(result => result?.state === 'maintenance') ? 'maintenance' : openReports.some(item => members.some(member => item.serviceIds.includes(member.id))) ? 'degraded' : 'unknown';
     const ratio = fresh ? meanUptime(results.map(result => result?.[selected])) : null;
     group.querySelector<HTMLElement>('[data-group-icon]')!.dataset.state = state;
-    group.querySelector('[data-group-uptime]')!.textContent = formatUptime(ratio);
+    const groupUptimeCell = group.querySelector<HTMLElement>('[data-group-uptime]')!;
+    groupUptimeCell.textContent = formatUptime(ratio);
+    groupUptimeCell.title = validUptime(ratio) ? '各サービスの稼働率の平均' : fresh ? '各サービスの稼働率の平均（メンバーの記録が揃っていないため算出できません）' : '最新の稼働情報を取得できていません';
     group.querySelector('summary')!.setAttribute('aria-label', `${group.dataset.group}、${labels[state as State]}、${members.length}サービス、${periodLabel}の平均稼働率 ${formatUptime(ratio)}`);
     renderHistory(group.querySelector<HTMLElement>('[data-group-history]')!, fresh ? groupHistory(results) : []);
   }

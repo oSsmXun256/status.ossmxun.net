@@ -1,6 +1,6 @@
 {
   "name": "status.ossmxun.net",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "ossmxun.net のサービス稼働状況",
   "private": true,
   "engines": {
@@ -27,9 +27,12 @@
   "homepage": "https://github.com/oSsmXun256/status.ossmxun.net#readme",
   "dependencies": {
     "@astrojs/check": "^0.9.12",
-    "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.4.2",
-    "tailwindcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.12",
+    "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
   }
 }

@@ -16,5 +16,16 @@ export function groupState(states) {
 
 export function groupHistory(results) {
   const dates = results.find(result => result?.uptimeHistory?.length)?.uptimeHistory.map(day => day.date) ?? [];
-  return dates.map(date => ({ date, uptime: meanUptime(results.map(result => result?.uptimeHistory?.find(day => day.date === date)?.uptime)) }));
+  if (!dates.length) return [];
+  const histories = results.map(result => {
+    const byDate = new Map();
+    for (const day of result?.uptimeHistory ?? []) {
+      if (!byDate.has(day.date)) byDate.set(day.date, day);
+    }
+    return byDate;
+  });
+  return dates.map(date => ({
+    date,
+    uptime: meanUptime(histories.map(history => history.get(date)?.uptime)),
+  }));
 }

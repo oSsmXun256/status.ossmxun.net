@@ -1,11 +1,16 @@
 # status.ossmxun.net
 
-Astro製の静的Statusページと、OCI VPS上のStatus APIです。
+サービスの稼働状況、障害履歴、メンテナンス予定を公開するサイトです。
+
+| 公開先 | 役割 | 実行環境 |
+| --- | --- | --- |
+| [ステータス画面](https://status.ossmxun.net) | Astro で生成した HTML・CSS・JS を配信 | Cloudflare Pages |
+| [公開 API](https://status-api.ossmxun.net/api/status) | Fastify で監視データを集計 | OCI VPS、Cloudflare Tunnel |
+
+[開発・検証](#開発検証) · [監視対象](#監視対象) · [メンテナンス管理](#メンテナンス管理) · [インシデント管理](#インシデント管理)
 
 ## 構成
 
-- `https://status.ossmxun.net` — Cloudflare Pages。HTML/CSS/JSだけを配信します。
-- `https://status-api.ossmxun.net` — OCI VPSのFastify API。Cloudflare Tunnel経由で公開します。
 - UptimeRobot API v3から現在の監視状態と障害履歴、公式v2 `getMonitors`の監視ログから24時間・7日間・30日間の稼働率と日別稼働率を計算し、メモリに2分間キャッシュします。現在の12サービスでは1回の更新につき合計3リクエストです。
 - Cloudflare Workers、Pages Functions、DB、GitHub Actionsによる監視同期は使いません。
 - APIキーはVPSのroot限定EnvironmentFileに設定します。公開JSON、ブラウザー、Gitには含めません。未設定時もAPIは起動し、稼働状態を`unknown`として返します。
@@ -13,11 +18,18 @@ Astro製の静的Statusページと、OCI VPS上のStatus APIです。
 
 ## 開発・検証
 
+### ステータス画面
+
 ```sh
 npm ci
 npm run check
 npm run build
 npm test
+```
+
+### Status API
+
+```sh
 npm --prefix status-api ci
 npm --prefix status-api run build
 npm --prefix status-api test

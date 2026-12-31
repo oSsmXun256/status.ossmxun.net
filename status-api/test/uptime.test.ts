@@ -41,3 +41,16 @@ test('an observed unchanging state covers an interval only when its duration rea
   assert.equal(intervalUptime([], end - 86400, end, { ...monitor, currentStateDuration: 90000 }, end), 0);
   assert.equal(intervalUptime([], end - 86400, end, { ...monitor, status: 'UP', currentStateDuration: 300 }, end), null);
 });
+
+test('a measured state supersedes an older lifecycle log for fully covered windows', () => {
+  const from = end - 86400;
+  const started = [{ type: 98, datetime: from - 7200 }];
+  const measured = { ...monitor, status: 'UP', currentStateDuration: 90000 };
+  assert.equal(intervalUptime(started, from, end, measured, end), 100);
+  assert.equal(intervalUptime(started, from, end, { ...measured, status: 'DOWN' }, end), 0);
+  assert.equal(intervalUptime(started, from, end, { ...measured, currentStateDuration: 3600 }, end), null);
+  assert.equal(intervalUptime([{ type: 98, datetime: end - 90000 }], from, end, measured, end), 100);
+  assert.equal(intervalUptime([{ type: 99, datetime: end - 90000 }], from, end, measured, end), null);
+  // A pause newer than the start of the measured streak is not superseded.
+  assert.equal(intervalUptime([...started, { type: 99, datetime: from - 600 }], from, end, measured, end), null);
+});

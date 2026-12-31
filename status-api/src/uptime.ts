@@ -25,8 +25,14 @@ export function intervalUptime(logs: UptimeLog[], from: number, to: number, moni
   const events = [...logs].sort((a, b) => a.datetime - b.datetime);
   const previous = events.filter(log => log.datetime <= from).at(-1);
   let state: ObservedState = previous ? logState(previous.type) : 'unknown';
-  if (!previous && typeof monitor.currentStateDuration === 'number' && Number.isFinite(monitor.currentStateDuration) && monitor.currentStateDuration >= 0 && now - monitor.currentStateDuration <= from) {
-    state = monitor.status === 'UP' ? 'up' : monitor.status === 'DOWN' ? 'down' : 'unknown';
+  const duration = monitor.currentStateDuration;
+  if (state === 'unknown' && typeof duration === 'number' && Number.isFinite(duration) && duration >= 0) {
+    const since = now - duration;
+    // An old lifecycle marker is not evidence against a newer measured state.
+    // A START at the same instant is compatible; a PAUSE is not.
+    if (since <= from && (!previous || previous.datetime < since || (previous.datetime === since && previous.type === 98))) {
+      state = monitor.status === 'UP' ? 'up' : monitor.status === 'DOWN' ? 'down' : 'unknown';
+    }
   }
   let cursor = from, up = 0;
   for (const event of events.filter(log => log.datetime > from && log.datetime < to)) {

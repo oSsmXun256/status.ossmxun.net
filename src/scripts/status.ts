@@ -1,4 +1,5 @@
 import services from '../data/services.json';
+import { latestRefresh } from './latest-refresh';
 import { labels, dateLabel } from '../lib/status.mjs';
 import { loadStatus, element, type StatusData, type State, type UptimeDay } from './data';
 import { incidentCard, maintenanceCard, managedIncidentCard } from './events';
@@ -101,15 +102,11 @@ function render() {
   get('history-link').hidden = historySection.hidden;
 }
 
-async function refresh() {
-  try {
-    latest = await loadStatus<StatusData>();
-    failed = false;
-  } catch {
-    failed = true;
-  }
+const refresh = latestRefresh(() => loadStatus<StatusData>(), data => {
+  if (data !== null) latest = data;
+  failed = data === null;
   render();
-}
+});
 
 period.addEventListener('change', render);
 void refresh();

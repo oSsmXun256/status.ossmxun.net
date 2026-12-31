@@ -56,6 +56,28 @@ test('admin routes fail closed and writes enforce origin and revision, with atom
     await writeFile(file, '{broken'); await assert.rejects(store.read());
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
+test('admin shows effective maintenance status without changing the saved editing state', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'status-admin-'));
+  const file = join(directory, 'maintenance.json');
+  await writeFile(file, JSON.stringify({ version: 1, maintenance: [] }));
+  const app = Fastify();
+  registerAdmin(app, { store: new MaintenanceStore(file), origin: 'https://status-api.ossmxun.net', verify });
+  try {
+    const headers = { 'cf-access-jwt-assertion': await token(), origin: 'https://status-api.ossmxun.net', 'x-status-admin': '1' };
+    const url = '/admin/api/maintenance';
+    const empty = (await app.inject({ url, headers })).json();
+    const created = await app.inject({ method: 'POST', url, headers: { ...headers, 'if-match': `"${empty.revision}"` },
+      payload: { ...input, startsAt: '2001-01-01T10:00:00+09:00', endsAt: null } });
+    assert.equal(created.statusCode, 201);
+    for (const response of [created, await app.inject({ url, headers })]) {
+      const [item] = response.json().maintenance;
+      assert.equal(item.status, 'scheduled');
+      assert.equal(item.effectiveStatus, 'in_progress');
+    }
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).maintenance[0].effectiveStatus, undefined);
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
 test('admin remains unavailable without authentication configuration', async () => {
   const app = Fastify(); registerAdmin(app, { store: new MaintenanceStore('unused'), origin: 'https://status-api.ossmxun.net', verify: null });
   try { assert.equal((await app.inject('/admin/')).statusCode, 503); } finally { await app.close(); }

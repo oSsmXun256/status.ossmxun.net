@@ -91,8 +91,12 @@ export function activeMaintenance(items: MaintenanceItem[], now = Date.now()) {
 }
 
 export function effectiveMaintenance(items: MaintenanceItem[], now = Date.now()): MaintenanceItem[] {
-  return items.map(item => item.status === 'scheduled' && item.startsAt && Date.parse(item.startsAt) <= now
-    ? { ...item, status: 'in_progress' } : item);
+  return items.map(item => ({ ...item, status: effectiveMaintenanceStatus(item, now) }));
+}
+
+export function effectiveMaintenanceStatus(item: MaintenanceItem, now: number): MaintenanceItem['status'] {
+  return item.status === 'scheduled' && item.startsAt && Date.parse(item.startsAt) <= now
+    ? 'in_progress' : item.status;
 }
 
 export interface MaintenanceItem {

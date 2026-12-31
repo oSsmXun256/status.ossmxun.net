@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readFile } from 'node:fs/promises';
 import { services } from './services.js';
+import { effectiveMaintenanceStatus, type MaintenanceItem } from './status.js';
 import { MaintenanceError, MaintenanceStore } from './maintenance.js';
 import { IncidentError } from './incidents.js';
 import type { AccessPrincipal } from './access.js';
@@ -9,6 +10,11 @@ interface Options {
   store: MaintenanceStore;
   origin: string;
   verify: ((token: string) => Promise<AccessPrincipal>) | null;
+}
+
+// Keep the saved status for editing while displaying the same state as the public page.
+function adminMaintenance(items: MaintenanceItem[], now = Date.now()) {
+  return items.map(item => ({ ...item, effectiveStatus: effectiveMaintenanceStatus(item, now) }));
 }
 
 export function registerAdmin(app: FastifyInstance, options: Options) {
@@ -40,7 +46,7 @@ export function registerAdmin(app: FastifyInstance, options: Options) {
     admin.get('/app.js', async (_request, reply) => reply.type('text/javascript').send(await readFile(new URL('./admin-client.js', import.meta.url))));
     admin.get('/api/maintenance', async (request, reply) => {
       const state = await options.store.read();
-      return reply.header('etag', `"${state.revision}"`).send({ version: 1, revision: state.revision, maintenance: state.items, incidents: state.incidents,
+      return reply.header('etag', `"${state.revision}"`).send({ version: 1, revision: state.revision, maintenance: adminMaintenance(state.items), incidents: state.incidents,
         services: services.map(service => ({ id: service.id, name: service.name, group: service.group })), email: principals.get(request)!.email });
     });
     async function save(request: FastifyRequest, reply: import('fastify').FastifyReply, id?: string, kind: 'maintenance' | 'incident' = 'maintenance') {
@@ -48,7 +54,7 @@ export function registerAdmin(app: FastifyInstance, options: Options) {
       if (typeof match !== 'string' || !/^"[a-f0-9]{64}"$/.test(match)) return reply.code(428).send({ message: '一覧を読み込んでから保存してください。' });
       const result = await (kind === 'incident' ? options.store.updateIncident(match.slice(1, -1), request.body, id) : options.store.update(match.slice(1, -1), request.body, id));
       request.log.info({ event: `${kind}_${id ? 'updated' : 'created'}`, recordId: result.item.id, actor: principals.get(request)!.email });
-      return reply.code(id ? 200 : 201).header('etag', `"${result.revision}"`).send({ version: 1, revision: result.revision, maintenance: result.items, incidents: result.incidents });
+      return reply.code(id ? 200 : 201).header('etag', `"${result.revision}"`).send({ version: 1, revision: result.revision, maintenance: adminMaintenance(result.items), incidents: result.incidents });
     }
     admin.post('/api/maintenance', async (request, reply) => save(request, reply));
     admin.patch<{ Params: { id: string } }>('/api/maintenance/:id', async (request, reply) => save(request, reply, request.params.id));
